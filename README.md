@@ -9,10 +9,12 @@ Copy a branch between two local clones that do not share a remote, without losin
 It is for one project that lives in two places, such as two Git hosts or two accounts, with a clone
 of each on your machine. Commits are copied as they are, so hashes, authors and dates stay the same.
 
+![A sync from start to finish: pick the pair, the direction and the branch, see the two new commits, and confirm](https://raw.githubusercontent.com/Faran52/git-repo-sync/main/docs/images/sync.png)
+
 - **Shows the change first.** You see which commits the target gains and which it would drop.
 - **Keeps what it drops.** Dropped commits get a backup, and you get the command that restores them.
 - **Leaves your edits alone.** A sync that would replace an uncommitted file stops.
-- **Leaves nothing behind.** No remote is added to either clone, and nothing is pushed.
+- **Pushes nothing.** No remote is added to either clone, and what happens next is up to you.
 
 ## Install
 
@@ -22,84 +24,34 @@ Needs Node 22.18 or later, and Git.
 npm install --global @faran52/git-repo-sync
 ```
 
-## Use
+## Quick start
 
 ```sh
 git-repo-sync
 ```
 
-This opens a menu with your saved pairs of clones. Pick one to sync, or add, edit or remove a pair.
-The first run starts with adding one. Then it asks for the direction and the branch. `git repo-sync` works too.
+The first run asks for a pair: a name, then the name and path of each clone. After that it opens a
+menu, where you pick a pair to sync, or add, edit or remove one.
 
-You can also give the answers up front:
+![The menu, with two saved pairs and the actions to add, edit and remove one](https://raw.githubusercontent.com/Faran52/git-repo-sync/main/docs/images/menu.png)
+
+Or give the answers up front:
 
 ```sh
 git-repo-sync add website work=~/code/website-work personal=~/code/website
-
 git-repo-sync website --from work
-git-repo-sync website --from work --branch main --yes
 ```
 
-| Command | What it does |
-| --- | --- |
-| `git-repo-sync [pair]` | Sync a branch, asking for what is missing. Alone, it opens the menu |
-| `git-repo-sync add <pair> <side>=<path> <side>=<path>` | Save a pair of clones |
-| `git-repo-sync edit <pair>` | Change a pair's names and paths, one question at a time |
-| `git-repo-sync edit <pair> <side>=<path>` | Change a path without questions |
-| `git-repo-sync list` | Show the saved pairs |
-| `git-repo-sync remove <pair>` | Forget a pair. The clones stay |
+Then push from the target as you normally would.
 
-| Option | What it does |
-| --- | --- |
-| `-f`, `--from <side>` | The side to copy from |
-| `-b`, `--branch <name>` | The branch to copy. Default: the one checked out there |
-| `-n`, `--dry-run` | Show what would change, and stop |
-| `-y`, `--yes` | Do not ask. Still refuses to drop commits without `--overwrite` |
-| `--overwrite` | Allow dropping commits that only the target has |
-| `--offline` | Do not fetch the source's own remote first |
-| `-c`, `--config <file>` | Use this config file |
+## Documentation
 
-The exit code is 0 when the sync is done, 1 when it failed and 130 when you cancelled.
-
-## What a sync does
-
-1. Fetches the source's own remote, and warns if the source is behind it.
-2. Copies the branch's commits into the target. No branch or file changes yet.
-3. Shows the difference and asks.
-4. Moves the target's branch to the same commit as the source's.
-
-If only the target has some commits, the sync drops them from the branch and keeps them under
-`refs/git-repo-sync/backups/`. Delete a backup with `git update-ref -d <ref>` once you do not need it.
-
-Tags, uncommitted changes and other branches are not copied. Files that you had staged in the target
-may end up unstaged after a sync that drops commits. Their contents stay.
-
-## Config
-
-Pairs are saved in `~/.config/git-repo-sync/config.json`, or under `$XDG_CONFIG_HOME` if it is set.
-`GIT_REPO_SYNC_CONFIG` or `--config` names another file. A relative path in it starts from the file's folder.
-
-```json
-{
-  "pairs": {
-    "website": {
-      "work": "~/code/website-work",
-      "personal": "~/code/website"
-    }
-  }
-}
-```
-
-## Develop
-
-```sh
-pnpm install
-pnpm check
-```
-
-The setup is [LintelJS](https://github.com/Faran52/linteljs) 2.1. `pnpm check` lints, typechecks, runs the
-tests and builds. The tests use real repositories in a temporary folder.
+- [Guide](https://github.com/Faran52/git-repo-sync/blob/main/docs/guide.md): every situation, step by step, with screenshots
+- [Commands and config](https://github.com/Faran52/git-repo-sync/blob/main/docs/commands.md): all commands, options, exit codes and the config file
+- [How it works](https://github.com/Faran52/git-repo-sync/blob/main/docs/how-it-works.md): what a sync runs, what it never touches, and backups
+- [Troubleshooting](https://github.com/Faran52/git-repo-sync/blob/main/docs/troubleshooting.md): what each message means and what to do
+- [Contributing](https://github.com/Faran52/git-repo-sync/blob/main/CONTRIBUTING.md) and the [changelog](https://github.com/Faran52/git-repo-sync/blob/main/CHANGELOG.md)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Faran52/git-repo-sync/blob/main/LICENSE)
