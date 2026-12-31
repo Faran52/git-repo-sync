@@ -28,6 +28,7 @@ export interface Pair {
 
 export const COMMANDS = [
   'add',
+  'edit',
   'list',
   'remove',
 ];

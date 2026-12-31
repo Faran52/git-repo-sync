@@ -65,6 +65,7 @@ describe('a config that cannot be used', () => {
     ['{"pairs":{"site":{"a":"x","b":1}}}', 'at pairs.site.b'],
     ['{"pairs":{"site":{"a":"x","b":" "}}}', 'Each side needs a name and a path.'],
     ['{"pairs":{"list":{"a":"x","b":"y"}}}', '"list" cannot be the name of a pair.'],
+    ['{"pairs":{"edit":{"a":"x","b":"y"}}}', '"edit" cannot be the name of a pair.'],
   ])('is named with the reason: %s', async (body, message) => {
     const space = workspace();
 
