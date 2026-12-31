@@ -1,0 +1,37 @@
+{
+  "includeCoAuthoredBy": false,
+  "statusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_PROJECT_DIR}/plugins/linteljs/hooks/mainStatusLineHook.ts\"",
+    "refreshInterval": 5
+  },
+  "subagentStatusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_PROJECT_DIR}/plugins/linteljs/hooks/subagentStatusLineHook.ts\""
+  },
+  "enabledPlugins": {
+    "linteljs@linteljs": true,
+    "ponytail@ponytail": true,
+    "context7@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "linteljs": {
+      "source": {
+        "source": "github",
+        "repo": "Faran52/linteljs"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    },
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    }
+  }
+}

@@ -1,0 +1,337 @@
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  readSync,
+} from 'node:fs';
+import { join } from 'node:path';
+
+import {
+  BADGE_COLOURS,
+  DEFAULT_CONTEXT_CEILING_TOKENS,
+  DEFAULT_CONTEXT_WARN_TOKENS,
+  MINUTES_PER_HOUR,
+  MODEL_BADGE_COLOUR,
+  MS_PER_MINUTE,
+  TOKENS_PER_K,
+  TRANSCRIPT_HEAD_BYTES,
+  TRANSCRIPT_TAIL_BYTES,
+} from '../constants.ts';
+
+import {
+  fieldAt,
+  type Json,
+  jsonObjectOf,
+} from './hostUtils.ts';
+
+export interface SubagentRow {
+  id: string;
+  content: string;
+}
+
+export const tokensFromEnv = (name: string, fallback: number): number => {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+};
+
+const USAGE_KEYS = [
+  'input_tokens',
+  'cache_read_input_tokens',
+  'cache_creation_input_tokens',
+];
+
+const objectAt = (value: Json | undefined, key: string): object | undefined => {
+  const field = fieldAt(value, key);
+  return typeof field === 'object' ? field : undefined;
+};
+
+const numberAt = (value: Json | undefined, key: string): number | undefined => {
+  const field = fieldAt(value, key);
+  return typeof field === 'number' ? field : undefined;
+};
+
+const stringAt = (value: Json | undefined, key: string): string | undefined => {
+  const field = fieldAt(value, key);
+  return typeof field === 'string' ? field : undefined;
+};
+
+// The prompt an API call sent: fresh input plus what the cache read and wrote.
+const usageTokensOf = (usage: object): number => {
+  return USAGE_KEYS
+    .reduce((sum, key) => {
+      return sum + (numberAt(usage, key) ?? 0);
+    }, 0);
+};
+
+const assistantTokensOf = (line: string): number | undefined => {
+  const entry = jsonObjectOf(() => {
+    return line;
+  });
+
+  if (stringAt(entry, 'type') !== 'assistant') {
+    return undefined;
+  }
+
+  const usage = objectAt(objectAt(entry, 'message'), 'usage');
+  return usage === undefined ? undefined : usageTokensOf(usage);
+};
+
+const tailOf = (path: string, tailBytes: number): string => {
+  const descriptor = openSync(path, 'r');
+
+  try {
+    const { size } = fstatSync(descriptor);
+    const length = Math.min(size, tailBytes);
+    const buffer = Buffer.alloc(length);
+    readSync(descriptor, buffer, 0, length, size - length);
+    return buffer.toString('utf8');
+  }
+  finally {
+    closeSync(descriptor);
+  }
+};
+
+// `claude-opus-5-5[1m]` reads `OPUS 5.5`, `claude-sonnet-4-20250514` reads `SONNET 4`; anything else has no name.
+export const modelNameOf = (id: string | undefined): string | undefined => {
+  const [name] = id?.match(/^claude-[a-z]+-\d+(?:-\d{1,2})?(?=-|\[|$)/u) ?? [];
+
+  return name
+    ?.replace('claude-', '')
+    .toUpperCase()
+    .replace('-', ' ')
+    .replace('-', '.');
+};
+
+const assistantModelOf = (line: string): string | undefined => {
+  const entry = jsonObjectOf(() => {
+    return line;
+  });
+
+  if (stringAt(entry, 'type') !== 'assistant') {
+    return undefined;
+  }
+
+  const message = objectAt(entry, 'message');
+  const model = stringAt(message, 'model');
+
+  return modelNameOf(model);
+};
+
+// The newest assistant entry `pick` answers for; a line the tail cut in half fails to parse and is skipped.
+const lastAssistantOf = <T>(
+  transcript: string,
+  pick: (line: string) => T | undefined,
+  tailBytes: number,
+): T | undefined => {
+  try {
+    for (const line of tailOf(transcript, tailBytes)
+      .split('\n')
+      .toReversed()) {
+      const value = pick(line);
+
+      if (value !== undefined) {
+        return value;
+      }
+    }
+  }
+  catch {
+    // An unreadable transcript answers nothing.
+  }
+
+  return undefined;
+};
+
+// Live context is the last assistant entry's prompt size.
+export const contextOf = (transcript: string, tailBytes = TRANSCRIPT_TAIL_BYTES): number => {
+  return lastAssistantOf(transcript, assistantTokensOf, tailBytes) ?? 0;
+};
+
+// The model is the one that wrote the last assistant entry; synthetic entries name none.
+export const transcriptModelOf = (transcript: string, tailBytes = TRANSCRIPT_TAIL_BYTES): string | undefined => {
+  return lastAssistantOf(transcript, assistantModelOf, tailBytes);
+};
+
+const headOf = (path: string, headBytes: number): string => {
+  const descriptor = openSync(path, 'r');
+
+  try {
+    const buffer = Buffer.alloc(headBytes);
+    const read = readSync(descriptor, buffer, 0, headBytes, 0);
+    return buffer.toString('utf8', 0, read);
+  }
+  finally {
+    closeSync(descriptor);
+  }
+};
+
+// A transcript starts when its first entry was written.
+export const startedAtOf = (transcript: string, headBytes = TRANSCRIPT_HEAD_BYTES): number | undefined => {
+  try {
+    return headOf(transcript, headBytes)
+      .matchAll(/(?<="timestamp":")[^"]+/gu)
+      .take(1)
+      .map(([stamp]) => {
+        return Date.parse(stamp);
+      })
+      .find((time) => {
+        return !Number.isNaN(time);
+      });
+  }
+  catch {
+    // An unreadable transcript answers nothing.
+  }
+
+  return undefined;
+};
+
+export const elapsedOf = (milliseconds: number): string => {
+  const minutes = Math.max(0, Math.floor(milliseconds / MS_PER_MINUTE));
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+
+  return hours === 0 ? `${String(minutes)}m` : `${String(hours)}h ${String(minutes % MINUTES_PER_HOUR)}m`;
+};
+
+export const subagentTranscriptOf = (transcript: string, agentId: string): string => {
+  const sessionDirectory = transcript.replace(/\.jsonl$/u, '');
+
+  return join(sessionDirectory, 'subagents', `agent-${agentId}.jsonl`);
+};
+
+// The number is always printed, so the colour is never the only cue. A status line command gets no plugin options,
+// so the colours follow the project's env limits, else the options' manifest defaults.
+export const badgeOf = (tokens: number): string => {
+  const warnAt = tokensFromEnv('CONTEXT_WARN_TOKENS', DEFAULT_CONTEXT_WARN_TOKENS);
+  const ceiling = tokensFromEnv('CONTEXT_CEILING_TOKENS', DEFAULT_CONTEXT_CEILING_TOKENS);
+  let colour: number = BADGE_COLOURS.over;
+
+  if (tokens < warnAt) {
+    colour = BADGE_COLOURS.under;
+  }
+  else if (tokens < ceiling) {
+    colour = BADGE_COLOURS.near;
+  }
+
+  const thousands = Math.floor(tokens / TOKENS_PER_K);
+
+  return `\u001B[38;5;${String(colour)}m[CTX ${String(thousands)}K]\u001B[0m`;
+};
+
+export const modelBadgeOf = (name: string): string => {
+  return `\u001B[38;5;${String(MODEL_BADGE_COLOUR)}m[${name}]\u001B[0m`;
+};
+
+// What `read` finds in the transcript `pathOf` names, or nothing when the payload names no transcript.
+const fromTranscript = <T>(
+  payload: object,
+  pathOf: (transcript: string) => string,
+  read: (path: string) => T,
+): T | undefined => {
+  const transcript = stringAt(payload, 'transcript_path');
+
+  if (transcript === undefined) {
+    return undefined;
+  }
+
+  const path = pathOf(transcript);
+
+  return read(path);
+};
+
+const mainTranscriptOf = (transcript: string): string => {
+  return transcript;
+};
+
+// Claude Code sends the last API call's prompt size as `total_input_tokens`; an older one sends no
+// `context_window`, so the transcript answers instead.
+export const mainContextOf = (payload: object): number => {
+  const reported = numberAt(objectAt(payload, 'context_window'), 'total_input_tokens');
+
+  return reported ?? fromTranscript(payload, mainTranscriptOf, contextOf) ?? 0;
+};
+
+// Claude Code sends the session's model id; without it the transcript answers.
+export const mainModelOf = (payload: object): string | undefined => {
+  const model = objectAt(payload, 'model');
+  const id = stringAt(model, 'id');
+  const reported = modelNameOf(id);
+
+  return reported ?? fromTranscript(payload, mainTranscriptOf, transcriptModelOf);
+};
+
+// The context badge, then the model badge when the model is known.
+export const mainBadgesOf = (payload: object): string => {
+  const model = mainModelOf(payload);
+  const context = mainContextOf(payload);
+  const badge = badgeOf(context);
+
+  return model === undefined ? badge : `${badge} ${modelBadgeOf(model)}`;
+};
+
+// What the terminal shows of a string: its colour codes take no width.
+const visibleWidthOf = (text: string): number => {
+  return text.replaceAll(/\u001B\[[\d;]*m/gu, '').length;
+};
+
+// The run time sits at the row's right edge, as in Claude Code's own row; the label is cut to make room.
+const rowOf = (
+  left: string,
+  label: string | undefined,
+  elapsed: string | undefined,
+  columns: number | undefined,
+): string => {
+  const head = label === undefined ? left : `${left} ${label}`;
+
+  if (elapsed === undefined) {
+    return head;
+  }
+
+  if (columns === undefined) {
+    return `${head} ${elapsed}`;
+  }
+
+  const room = columns - visibleWidthOf(left) - elapsed.length - 2;
+  const cut = label === undefined || room < 1 ? undefined : label.slice(0, room);
+  const start = cut === undefined ? left : `${left} ${cut}`;
+  const gap = Math.max(1, columns - visibleWidthOf(start) - elapsed.length);
+
+  return `${start}${' '.repeat(gap)}${elapsed}`;
+};
+
+// Only `local_agent` rows are subagents; any other row keeps Claude Code's own rendering. Claude Code sends each
+// task's start time and model; the subagent's transcript answers when it does not.
+export const subagentRowsOf = (payload: object, now = Date.now()): SubagentRow[] => {
+  const tasks = objectAt(payload, 'tasks') ?? {};
+
+  return Object.keys(tasks)
+    .flatMap((key) => {
+      const task = fieldAt(tasks, key);
+      const id = stringAt(task, 'id');
+
+      if (id === undefined || stringAt(task, 'type') !== 'local_agent') {
+        return [];
+      }
+
+      const ownTranscriptOf = (transcript: string): string => {
+        return subagentTranscriptOf(transcript, id);
+      };
+
+      const read = fromTranscript(payload, ownTranscriptOf, contextOf) ?? 0;
+      const tokens = read === 0 ? numberAt(task, 'tokenCount') ?? 0 : read;
+      const label = stringAt(task, 'label') ?? stringAt(task, 'description');
+      const startedAt = numberAt(task, 'startTime') ?? fromTranscript(payload, ownTranscriptOf, startedAtOf);
+      const elapsed = startedAt === undefined ? undefined : elapsedOf(now - startedAt);
+      const sent = stringAt(task, 'model');
+      const model = modelNameOf(sent) ?? fromTranscript(payload, ownTranscriptOf, transcriptModelOf);
+      const badge = badgeOf(tokens);
+      const left = model === undefined ? badge : `${badge} ${modelBadgeOf(model)}`;
+      const content = rowOf(left, label, elapsed, numberAt(payload, 'columns'));
+      const rows = [
+        {
+          id,
+          content,
+        },
+      ];
+
+      return rows;
+    });
+};

@@ -16,7 +16,7 @@ of each on your machine. Commits are copied as they are, so hashes, authors and 
 
 ## Install
 
-Needs Node 22.13 or later, and Git.
+Needs Node 22.18 or later, and Git.
 
 ```sh
 npm install --global @faran52/git-repo-sync
@@ -28,8 +28,8 @@ npm install --global @faran52/git-repo-sync
 git-repo-sync
 ```
 
-The first run asks for a pair of clones and saves it. After that, it asks for the direction and the
-branch. `git repo-sync` works too.
+This opens a menu with your saved pairs of clones. Pick one to sync, or add, edit or remove a pair.
+The first run starts with adding one. Then it asks for the direction and the branch. `git repo-sync` works too.
 
 You can also give the answers up front:
 
@@ -42,8 +42,10 @@ git-repo-sync website --from work --branch main --yes
 
 | Command | What it does |
 | --- | --- |
-| `git-repo-sync [pair]` | Sync a branch, asking for what is missing |
+| `git-repo-sync [pair]` | Sync a branch, asking for what is missing. Alone, it opens the menu |
 | `git-repo-sync add <pair> <side>=<path> <side>=<path>` | Save a pair of clones |
+| `git-repo-sync edit <pair>` | Change a pair's names and paths, one question at a time |
+| `git-repo-sync edit <pair> <side>=<path>` | Change a path without questions |
 | `git-repo-sync list` | Show the saved pairs |
 | `git-repo-sync remove <pair>` | Forget a pair. The clones stay |
 
@@ -95,7 +97,8 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` builds, lints, typechecks and runs the tests, which use real repositories in a temporary folder.
+The setup is [LintelJS](https://github.com/Faran52/linteljs) 2.1. `pnpm check` lints, typechecks, runs the
+tests and builds. The tests use real repositories in a temporary folder.
 
 ## License
 

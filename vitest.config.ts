@@ -1,18 +1,26 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   test: {
-    include: ['src/**/*.test.ts'],
+    globals: true,
+    environment: 'node',
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.{ts,tsx,mts,js,jsx,mjs}'],
       exclude: [
-        'src/**/*.test.ts',
-        'src/testing.ts',
-        'src/cli.ts',
+        '**/*.test.*',
+        '**/*.d.ts',
+        'src/typings/**',
+        'src/{main,index}.{ts,tsx}',
       ],
-      thresholds: { 100: true },
+      thresholds: {
+        lines: 100,
+        branches: 100,
+        functions: 100,
+        statements: 100,
+      },
     },
   },
 });

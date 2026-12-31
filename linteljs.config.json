@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Faran52/linteljs/main/schemas/linteljs.config.v2.schema.json",
+  "schemaVersion": 2,
+  "layout": "single",
+  "packageManager": "pnpm",
+  "packageManagerVersion": "12.31.0",
+  "nodeVersion": "26.15.1",
+  "typeSafety": "strict",
+  "agents": [
+    "claude-code"
+  ],
+  "plugins": [
+    "ponytail",
+    "context7"
+  ],
+  "projects": [
+    {
+      "name": "git-repo-sync",
+      "target": "typescript",
+      "testing": "vitest",
+      "libraries": [
+        "zod"
+      ]
+    }
+  ]
+}

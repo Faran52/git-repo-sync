@@ -1,10 +1,10 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: ['src/cli.ts'],
+  entry: { cli: 'src/main.ts' },
   format: ['esm'],
   platform: 'node',
-  target: 'node22.13',
+  target: 'node22.18',
   fixedExtension: false,
   dts: false,
   clean: true,
