@@ -81,7 +81,8 @@ export const gitDirectory = (repo: string): string => {
 
   const directory = resolve(repo, stdout.trim());
 
-  return realpathSync(directory);
+  // Only the native call sees that a Windows short name, or another letter case, is the same folder.
+  return realpathSync.native(directory);
 };
 
 export const isBranchName = (repo: string, branch: string): boolean => {
