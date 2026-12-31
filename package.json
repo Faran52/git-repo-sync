@@ -1,0 +1,59 @@
+{
+  "name": "@faran52/git-repo-sync",
+  "version": "0.1.0",
+  "description": "Copy a branch between two local clones that do not share a remote, without losing commits.",
+  "keywords": [
+    "git",
+    "sync",
+    "mirror",
+    "branch",
+    "cli"
+  ],
+  "homepage": "https://github.com/Faran52/git-repo-sync#readme",
+  "bugs": "https://github.com/Faran52/git-repo-sync/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Faran52/git-repo-sync.git"
+  },
+  "license": "MIT",
+  "author": "Faran Ali",
+  "type": "module",
+  "bin": {
+    "git-repo-sync": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "check": "pnpm build && pnpm lint && pnpm typecheck && pnpm test:coverage",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "devDependencies": {
+    "@linteljs/eslint-config": "^2.1.0",
+    "@linteljs/eslint-plugin": "^2.1.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.29",
+    "eslint": "^10.17.0",
+    "jiti": "^2.7.0",
+    "tsdown": "^0.23.13",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
