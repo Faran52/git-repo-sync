@@ -114,7 +114,7 @@ jobs:
       # No token: the package names this workflow and the `npm` environment as its trusted publisher on npmjs.com.
       # A version already on npm is skipped, so a rerun can still tag it.
       - run: |
-          if npm view "@faran52/git-repo-sync@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
+          if pnpm view "@faran52/git-repo-sync@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
             echo "Already on npm."
           else
             pnpm publish --no-git-checks --provenance --access public
