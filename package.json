@@ -41,6 +41,8 @@
     "prepack": "tsdown",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage",
+    "mutation": "stryker run",
+    "e2e": "vitest run --config vitest.e2e.config.ts",
     "prepare": "husky",
     "check": "pnpm lint && pnpm lint:types && pnpm typecheck && pnpm test:coverage && pnpm build"
   },
@@ -52,6 +54,8 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@linteljs/eslint-config": "^2.1.0",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.28",

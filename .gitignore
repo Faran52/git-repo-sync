@@ -8,3 +8,7 @@ coverage/
 dist
 .npmrc
 .idea/
+
+# mutation audit
+reports/mutation
+.stryker-tmp
