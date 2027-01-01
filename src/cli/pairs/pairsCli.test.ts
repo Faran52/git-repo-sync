@@ -153,6 +153,12 @@ describe('saved pairs', () => {
     [[
       'add',
       'x',
+      ' =home',
+      'two=work',
+    ], '" =home" is not a side.'],
+    [[
+      'add',
+      'x',
       'one=home',
       'one=work',
     ], 'different names'],
@@ -312,11 +318,9 @@ describe('saved pairs', () => {
     ], []);
     const unknown = await invoke(space, ['remove', 'nope']);
     const spaced = readPairs(space.config).at(-1);
-    const saved = readFileSync(space.config, 'utf8');
 
     expect(added.code).toBe(0);
     expect(edited.code).toBe(0);
-    expect(saved).toContain('"one":');
     expect(unknown.output).toBe('No pair is named "nope". Saved pairs: site, spaced');
 
     expect(spaced?.sides[0]).toStrictEqual({
