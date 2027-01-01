@@ -19,11 +19,40 @@ const SYNC_SITE = [
 
 describe('the menu', () => {
   it('lists the pairs and the ways to change them', async () => {
-    const { code, output } = await invoke(workspace(), [], SYNC_SITE);
+    const space = workspace();
+    const {
+      code,
+      output,
+      prompts,
+    } = await invoke(space, [], SYNC_SITE);
+    const [menu] = prompts;
 
     expect(code).toBe(0);
     expect(output).toContain('site\n+ Add a pair\nEdit a pair\nRemove a pair');
     expect(output).toContain('Already in sync.');
+
+    expect(menu).toStrictEqual({
+      message: 'Sync which pair?',
+      choices: [
+        {
+          value: 'site',
+          label: 'site',
+          hint: `work: ${space.work}, home: ${space.home}`,
+        },
+        {
+          value: 'add',
+          label: '+ Add a pair',
+        },
+        {
+          value: 'edit',
+          label: 'Edit a pair',
+        },
+        {
+          value: 'remove',
+          label: 'Remove a pair',
+        },
+      ],
+    });
   });
 
   it('adds a pair, refusing a taken name and a second side like the first, and comes back', async () => {
@@ -50,8 +79,7 @@ describe('the menu', () => {
 
   it('edits a pair', async () => {
     const space = workspace();
-
-    await invoke(space, [], [
+    const { questions } = await invoke(space, [], [
       'edit',
       'site',
       'blog',
@@ -67,6 +95,7 @@ describe('the menu', () => {
     const names = namesIn(space.config);
 
     expect(names).toStrictEqual(['blog']);
+    expect(questions[1]).toBe('Edit which pair?');
   });
 
   it('removes a pair only after a yes', async () => {
@@ -79,7 +108,7 @@ describe('the menu', () => {
       'two=work',
     ]);
 
-    await invoke(space, [], [
+    const { prompts } = await invoke(space, [], [
       'remove',
       'blog',
       false,
@@ -99,6 +128,12 @@ describe('the menu', () => {
 
     expect(kept).toStrictEqual(['site', 'blog']);
     expect(left).toStrictEqual(['site']);
+    expect(prompts[1]?.message).toBe('Remove which pair?');
+
+    expect(prompts[2]).toStrictEqual({
+      message: 'Remove "blog" from the list? Its clones stay.',
+      initial: false,
+    });
   });
 
   it('starts with adding a pair when there are none', async () => {
@@ -121,6 +156,7 @@ describe('the menu', () => {
 
     expect(listed.output).toContain('No pairs in');
     expect(unattended.output).toContain('Add one: git-repo-sync add');
+    expect(first.output).toContain('No pairs yet. A pair is two local clones of the same project.');
     expect(first.output).toContain('Already in sync.');
   });
 });

@@ -12,17 +12,27 @@ import {
 
 export type PlanKind = 'create' | 'current' | 'fast-forward' | 'overwrite';
 
-export interface Plan {
-  readonly kind: PlanKind;
+interface PlanBase {
   readonly target: string;
   readonly branch: string;
-  readonly from: string | undefined;
   readonly to: string;
   // Commits the target gains. Empty for a new branch, which gains all of them.
   readonly gained: readonly string[];
   // Commits only the target has, which leave its branch.
   readonly dropped: readonly string[];
 }
+
+interface OverwritePlan extends PlanBase {
+  readonly kind: 'overwrite';
+  readonly from: string;
+}
+
+interface KeepingPlan extends PlanBase {
+  readonly kind: Exclude<PlanKind, 'overwrite'>;
+  readonly from: string | undefined;
+}
+
+export type Plan = OverwritePlan | KeepingPlan;
 
 // Where the dropped commits went, and the command that brings them back.
 export interface Backup {
@@ -36,11 +46,7 @@ export const checkRepositories = (source: string, target: string): void => {
   }
 };
 
-const kindOf = (from: string | undefined, to: string, dropped: readonly string[]): PlanKind => {
-  if (from === undefined) {
-    return 'create';
-  }
-
+const kindOf = (from: string, to: string, dropped: readonly string[]): PlanKind => {
   if (from === to) {
     return 'current';
   }
@@ -58,8 +64,23 @@ export const planSync = (source: string, target: string, branch: string): Plan =
   fetchObjects(target, source, branch);
 
   const from = branchCommit(target, branch);
-  const gained = from ? commitsBetween(target, from, to) : [];
-  const dropped = from ? commitsBetween(target, to, from) : [];
+
+  if (from === undefined) {
+    const created: Plan = {
+      kind: 'create',
+      target,
+      branch,
+      from,
+      to,
+      gained: [],
+      dropped: [],
+    };
+
+    return created;
+  }
+
+  const gained = commitsBetween(target, from, to);
+  const dropped = commitsBetween(target, to, from);
 
   const plan = {
     kind: kindOf(from, to, dropped),
@@ -85,10 +106,11 @@ export const shellQuote = (value: string): string => {
   return /[$`"!]/.test(value) ? `'${escaped}'` : `"${value}"`;
 };
 
-const overwrite = (plan: Plan, from: string, checkedOut: boolean): Backup => {
+const overwrite = (plan: OverwritePlan, checkedOut: boolean): Backup => {
   const {
     target,
     branch,
+    from,
     to,
   } = plan;
   const stamp = String(Date.now());
@@ -116,7 +138,6 @@ const overwrite = (plan: Plan, from: string, checkedOut: boolean): Backup => {
 
 export const applyPlan = (plan: Plan): Backup | undefined => {
   const {
-    kind,
     target,
     branch,
     from,
@@ -130,8 +151,8 @@ export const applyPlan = (plan: Plan): Backup | undefined => {
 
   const checkedOut = currentBranch(target) === branch;
 
-  if (kind === 'overwrite' && from !== undefined) {
-    return overwrite(plan, from, checkedOut);
+  if (plan.kind === 'overwrite') {
+    return overwrite(plan, checkedOut);
   }
 
   if (checkedOut) {

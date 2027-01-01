@@ -60,11 +60,27 @@ describe('the terminal', () => {
     vi.mocked(clack.autocomplete).mockResolvedValue('site');
     vi.mocked(clack.confirm).mockResolvedValue(false);
 
-    const chosen = terminalUi.choose('?', []);
-    const confirmed = terminalUi.confirm('?', true);
+    const choices = [
+      {
+        value: 'site',
+        label: 'Site',
+      },
+    ];
+    const chosen = terminalUi.choose('Which?', choices);
+    const confirmed = terminalUi.confirm('Sure?', true);
 
     await expect(chosen).resolves.toBe('site');
     await expect(confirmed).resolves.toBe(false);
+
+    expect(clack.autocomplete).toHaveBeenCalledWith({
+      message: 'Which?',
+      options: choices,
+    });
+
+    expect(clack.confirm).toHaveBeenCalledWith({
+      message: 'Sure?',
+      initialValue: true,
+    });
   });
 
   it('trims text, before checking it too', async () => {

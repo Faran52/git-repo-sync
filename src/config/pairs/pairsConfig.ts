@@ -2,6 +2,7 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -105,16 +106,9 @@ const toPair = (name: string, paths: Record<string, string>, from: string): Pair
 };
 
 const readText = (file: string): string | undefined => {
-  try {
-    return readFileSync(file, 'utf8');
-  }
-  catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return undefined;
-    }
+  const found = statSync(file, { throwIfNoEntry: false });
 
-    throw error;
-  }
+  return found ? readFileSync(file).toString() : undefined;
 };
 
 export const readPairs = (file: string): Pair[] => {

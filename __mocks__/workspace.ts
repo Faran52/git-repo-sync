@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { run } from '../src/cli/run/runCli.ts';
 
-import type { Ui } from '../src/cli/terminal/terminalCli.ts';
+import type { Choice, Ui } from '../src/cli/terminal/terminalCli.ts';
 
 export interface Workspace {
   readonly root: string;
@@ -24,10 +24,17 @@ export interface Workspace {
 
 type Answer = string | boolean | Error;
 
+export interface Prompt {
+  readonly message: string;
+  readonly initial?: string | boolean;
+  readonly choices?: readonly Choice[];
+}
+
 export interface Outcome {
   readonly code: number;
   readonly output: string;
   readonly questions: readonly string[];
+  readonly prompts: readonly Prompt[];
 }
 
 export interface Look {
@@ -158,6 +165,7 @@ export const invoke = async (
 ): Promise<Outcome> => {
   const said: string[] = [];
   const questions: string[] = [];
+  const prompts: Prompt[] = [];
   const queue = [...answers ?? []];
 
   const say = (message: string): void => {
@@ -188,8 +196,16 @@ export const invoke = async (
     warn: say,
     error: say,
     cancelled: say,
-    note: say,
+    note: (message, title) => {
+      say(title);
+      say(message);
+    },
     choose: (message, choices) => {
+      prompts.push({
+        message,
+        choices,
+      });
+
       for (const { label } of choices) {
         say(label);
       }
@@ -199,6 +215,11 @@ export const invoke = async (
       return Promise.resolve(picked);
     },
     ask: (message, initial, validate) => {
+      prompts.push({
+        message,
+        initial,
+      });
+
       let value = String(next(message));
 
       if (!value) {
@@ -213,7 +234,12 @@ export const invoke = async (
 
       return Promise.resolve(value);
     },
-    confirm: (message) => {
+    confirm: (message, initial) => {
+      prompts.push({
+        message,
+        initial,
+      });
+
       return Promise.resolve(next(message) === true);
     },
   };
@@ -228,6 +254,7 @@ export const invoke = async (
     code,
     output: said.join('\n'),
     questions,
+    prompts,
   };
 
   return outcome;

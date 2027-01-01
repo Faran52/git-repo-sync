@@ -135,15 +135,15 @@ export const fetchRemote = (repo: string, remote: string): boolean => {
   ]).status === 0;
 };
 
-// How many commits the upstream has that the branch does not.
+// How many commits the upstream has that the branch does not. Git prints nothing when the upstream is gone.
 export const commitsBehindUpstream = (repo: string, branch: string): number => {
-  const { status, stdout } = run(repo, [
+  const { stdout } = run(repo, [
     'rev-list',
     '--count',
     `refs/heads/${branch}..${branch}@{upstream}`,
   ]);
 
-  return status === 0 ? Number(stdout) : 0;
+  return Number(stdout);
 };
 
 export const writeBackup = (repo: string, ref: string, commit: string): void => {

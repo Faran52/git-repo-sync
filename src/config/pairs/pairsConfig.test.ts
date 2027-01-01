@@ -43,11 +43,13 @@ describe('where the config is', () => {
       resolvePath('~/code', '/'),
       resolvePath('~', '/'),
       resolvePath('~code', home),
+      resolvePath('old~/code', home),
     ];
     const expected = [
       join(home, 'code'),
       join(home),
       join(home, '~code'),
+      join(home, 'old~', 'code'),
     ];
 
     expect(found).toStrictEqual(expected);
@@ -65,6 +67,10 @@ describe('a config that cannot be used', () => {
     ['{"pairs":{"site":{"a":"x","b":1}}}', 'at pairs.site.b'],
     ['{"pairs":{"site":{"a":"x","b":" "}}}', 'Each side needs a name and a path.'],
     ['{"pairs":{"list":{"a":"x","b":"y"}}}', '"list" cannot be the name of a pair.'],
+    ['{"pairs":{"add":{"a":"x","b":"y"}}}', '"add" cannot be the name of a pair.'],
+    ['{"pairs":{"remove":{"a":"x","b":"y"}}}', '"remove" cannot be the name of a pair.'],
+    ['{"pairs":{" ":{"a":"x","b":"y"}}}', '" " cannot be the name of a pair.'],
+    ['{"pairs":{"-x":{"a":"x","b":"y"}}}', '"-x" cannot be the name of a pair.'],
     ['{"pairs":{"edit":{"a":"x","b":"y"}}}', '"edit" cannot be the name of a pair.'],
   ])('is named with the reason: %s', async (body, message) => {
     const space = workspace();
@@ -76,6 +82,16 @@ describe('a config that cannot be used', () => {
     expect(code).toBe(1);
     expect(output).toContain(space.config);
     expect(output).toContain(message);
+  });
+
+  it('keeps the error that caused it', () => {
+    const { config } = workspace();
+
+    writeFileSync(config, '{');
+
+    expect(() => {
+      return readPairs(config);
+    }).toThrow(expect.objectContaining({ cause: expect.any(SyntaxError) as SyntaxError }));
   });
 
   it('is not taken for a missing one when it cannot be read', () => {

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -9,6 +10,21 @@ import {
   look,
   workspace,
 } from '@mocks/workspace.ts';
+
+import { setBranch } from './repositoryGit.ts';
+
+vi.mock('node:child_process', { spy: true });
+
+const HOOK_VARIABLES = [
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_DIR',
+  'GIT_INDEX_FILE',
+  'GIT_NAMESPACE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_PREFIX',
+  'GIT_WORK_TREE',
+];
 
 const TO_HOME = [
   'site',
@@ -152,16 +168,45 @@ describe('the environment', () => {
     const space = workspace();
     const latest = commit(space.work, 'a.txt', 'two\n');
 
-    vi.stubEnv('GIT_DIR', join(space.root, 'elsewhere'));
+    for (const name of HOOK_VARIABLES) {
+      vi.stubEnv(name, join(space.root, 'elsewhere'));
+    }
+
+    vi.mocked(spawnSync).mockClear();
 
     const { code } = await invoke(space, TO_HOME);
 
     vi.unstubAllEnvs();
 
     const home = look(space.home);
+    const passedOn = vi.mocked(spawnSync)
+      .mock.calls
+      .flatMap(([
+        ,
+        ,
+        options,
+      ]) => {
+        return Object.keys(options?.env ?? {});
+      })
+      .filter((name) => {
+        return HOOK_VARIABLES.includes(name);
+      });
 
     expect(code).toBe(0);
     expect(home.head).toBe(latest);
+    expect(passedOn).toStrictEqual([]);
+  });
+
+  it('keeps git in English, without a password prompt or a window', async () => {
+    await invoke(workspace(), TO_HOME);
+
+    expect(spawnSync).toHaveBeenLastCalledWith('git', expect.any(Array), expect.objectContaining({
+      env: expect.objectContaining({
+        GIT_TERMINAL_PROMPT: '0',
+        LC_ALL: 'C',
+      }) as NodeJS.ProcessEnv,
+      windowsHide: true,
+    }));
   });
 
   it('without git is reported as such', async () => {
@@ -176,4 +221,12 @@ describe('the environment', () => {
     expect(code).toBe(1);
     expect(output).toContain('Could not run git');
   });
+});
+
+it('a git command that fails is named with its reason', () => {
+  const { home } = workspace();
+
+  expect(() => {
+    setBranch(home, 'other', 'nope');
+  }).toThrow(/^git branch --force --no-track other nope failed in .+\nfatal: .*\S$/u);
 });
