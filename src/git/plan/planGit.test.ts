@@ -25,6 +25,16 @@ const TO_HOME = [
 ];
 
 describe('a sync that loses nothing', () => {
+  it('is planned as a fast-forward', () => {
+    const space = workspace();
+
+    commit(space.work, 'a.txt', 'two\n');
+
+    const { kind } = planSync(space.work, space.home, 'main');
+
+    expect(kind).toBe('fast-forward');
+  });
+
   it('moves the checked-out branch and its files forward', async () => {
     const space = workspace();
     const latest = commit(space.work, 'a.txt', 'two\n', 'second');
