@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 // Kept out of `pnpm check`: it packs the package and installs it with npm.
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   test: {
     globals: true,
     environment: 'node',
