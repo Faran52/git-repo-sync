@@ -6,10 +6,7 @@
 - Before a change, follow `plugins/linteljs/skills/linteljs/SKILL.md`: it names the rule file for that
   kind of change.
 - Read `package.json` for exact scripts and dependency versions.
-- Run `pnpm check` at the repository root before declaring implementation work complete.
-- Run it alone or redirected out of the work tree (`pnpm check > /tmp/check.log 2>&1`), never piped or chained.
-  Leading `NAME=value` assignments are fine.
-- In Claude Code a commit before that run has passed on the work tree it would commit asks the user first.
+- A commit runs the quick checks on the staged files. The full `pnpm check` runs in CI on every push, so do not run it before a commit.
 - Never edit a file whose first line marks it generated.
 - Run `pnpm lint:fix`, not lint without fixes.
 - Comments are minimal: a short why, or none. Never restate the code; no comments in tests.
