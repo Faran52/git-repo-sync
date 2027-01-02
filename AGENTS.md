@@ -19,3 +19,9 @@
   - `repo-structure.package.md`
   - `testing.package.md`
 <!-- linteljs:end -->
+
+# This repository
+
+- The mutation audit and e2e run only in CI, by hand: `gh workflow run audit` and `gh workflow run e2e`. A miss is a
+  missing test or code to improve, never an exception.
+- Pushing a `v*` branch publishes to npm, so push one only when the user asks for a release.
