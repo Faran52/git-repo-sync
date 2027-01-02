@@ -100,7 +100,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.10.0
+          node-version: 26.15.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -108,7 +108,7 @@ jobs:
       # Written here, so the install above runs without an .npmrc that names a token.
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.10.0
+          node-version: 26.15.1
           registry-url: https://registry.npmjs.org
 
       # No token: the package names this workflow and the `npm` environment as its trusted publisher on npmjs.com.
